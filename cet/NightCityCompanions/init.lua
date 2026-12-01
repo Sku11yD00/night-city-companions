@@ -27,6 +27,8 @@ local G = load('modules/growth') or { available = false, update = function() end
   nudge = function() end, reset = function() end, setTarget = function() end, lookUp = function() end }
 local Ride = load('modules/ride')
 local Solid = load('modules/solid') or { update = function() end }
+local Events = load('modules/events') or { on = function() end, off = function() end, emit = function() end }
+local Effects = load('modules/effects') or { update = function() end, rest = function() end, sound = function() end }
 local Neuro = load('modules/neuro')
 local Cower = load('modules/cower') or { update = function() end, releaseAll = function() end }
 
@@ -134,6 +136,7 @@ registerForEvent('onUpdate', function(dt)
   U.try('growth', G.update, dt)
   U.try('ride', Ride.update, dt)
   U.try('solid', Solid.update, dt, Ride.state ~= 'none')
+  U.try('effects', Effects.update, dt)
   U.try('chat', Chat.update, dt)
   U.try('neurointerface', Neuro.update, dt)
   U.try('cower', Cower.update, dt)
@@ -147,6 +150,7 @@ end)
 
 registerForEvent('onShutdown', function()
   pcall(G.releaseAll)
+  pcall(Effects.rest)
   pcall(R.save)
   pcall(Chat.setListening, false)
 end)
@@ -266,6 +270,40 @@ local function sizeTab(f)
   end
 end
 
+local soundSlots = { { 'growStart', 'Growth starts' }, { 'growing', 'While growing' }, { 'growEnd', 'Growth ends' },
+  { 'shrinkStart', 'Shrinking starts' }, { 'footstep', 'Footstep' } }
+-- names worth trying; which of them the game really has is found by pressing Test
+local soundIdeas = { 'ui_jingle_quest_new', 'ui_loot_rarity_legendary', 'ui_hacking_access_granted', 'ui_menu_onpress',
+  'ui_phone_initiation_call', 'w_melee_fists_impact', 'w_melee_hammer_impact', 'v_car_impact_heavy',
+  'gre_impact_heavy', 'q001_sc_00_explosion', 'dev_elevator_arrive', 'amb_g_thunder_close' }
+local function feelTab()
+  local v, c
+  v, c = ImGui.Checkbox('Shake the view while a follower grows', C.v.shakeOnGrowth) if c then C.v.shakeOnGrowth = v C.save() end
+  v, c = ImGui.SliderFloat('Growth shake', C.v.shakeGrowth, 0, 3, '%.1fx') if c then C.v.shakeGrowth = v C.save() end
+  v, c = ImGui.Checkbox('Shake the view at a big follower\'s footsteps', C.v.shakeOnSteps) if c then C.v.shakeOnSteps = v C.save() end
+  v, c = ImGui.SliderFloat('Footstep shake', C.v.shakeSteps, 0, 3, '%.1fx') if c then C.v.shakeSteps = v C.save() end
+  v, c = ImGui.SliderFloat('Footsteps felt from', C.v.stepMinScale, 1.5, 20, '%.1fx') if c then C.v.stepMinScale = v C.save() end
+  ImGui.Separator()
+  ImGui.TextWrapped('Sounds: type one of the game\'s own sound names into a slot and press Test. An empty slot is silent. '
+    .. 'The names below are guesses to try; a name the game does not have plays nothing.')
+  C.v.sounds = C.v.sounds or {}
+  for _, slot in ipairs(soundSlots) do
+    local text, changed = ImGui.InputText(slot[2] .. '##vrc_snd_' .. slot[1], C.v.sounds[slot[1]] or '', 128)
+    if changed then C.v.sounds[slot[1]] = text C.save() end
+    ImGui.SameLine()
+    if ImGui.Button('Test##vrc_sndt_' .. slot[1]) then Effects.sound(slot[1], 0) end
+  end
+  if ImGui.CollapsingHeader('Sound names to try') then
+    for i, name in ipairs(soundIdeas) do
+      if ImGui.Button(name .. '##vrc_idea' .. i) then
+        pcall(function() Game.GetAudioSystem():Play(CName.new(name)) end)
+        ImGui.SetClipboardText(name)
+      end
+    end
+    ImGui.TextWrapped('Pressing one plays it (if the game has it) and copies the name, ready to paste into a slot.')
+  end
+end
+
 local function rideTab(f)
   ImGui.TextWrapped(string.format('Climbing needs a follower at least %.1fx tall. %s is %.2fx.',
     C.v.rideMinScale, f.name, f.scale or 1))
@@ -354,6 +392,7 @@ registerForEvent('onDraw', function()
       if f and ImGui.BeginTabItem('Talk') then chatTab(f) ImGui.EndTabItem() end
       if f and ImGui.BeginTabItem('Size') then sizeTab(f) ImGui.EndTabItem() end
       if f and ImGui.BeginTabItem('Climb') then rideTab(f) ImGui.EndTabItem() end
+      if ImGui.BeginTabItem('Feel') then feelTab() ImGui.EndTabItem() end
       if ImGui.BeginTabItem('Neurointerface') then Neuro.draw(chatTab) ImGui.EndTabItem() end
       if ImGui.BeginTabItem('Settings') then settingsTab() ImGui.EndTabItem() end
       ImGui.EndTabBar()
@@ -362,4 +401,4 @@ registerForEvent('onDraw', function()
   ImGui.End()
 end)
 
-return { roster = R, chat = Chat, growth = G, ride = Ride, config = C, neuro = Neuro }
+return { roster = R, chat = Chat, growth = G, ride = Ride, config = C, neuro = Neuro, events = Events, effects = Effects }

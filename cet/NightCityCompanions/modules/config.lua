@@ -26,6 +26,16 @@ C.defaults = {
   solidBody = true,            -- a big follower's legs, trunk and arms push the player out of them
   solidMinScale = 1.5,         -- ... from this size up
   solidPushSpeed = 12,         -- metres a second at most
+  shakeOnGrowth = true,        -- the view shakes while a follower near you changes size
+  shakeOnSteps = true,         -- ... and when a big one puts a foot down near you
+  shakeGrowth = 1.0,           -- how strong, as a multiple
+  shakeSteps = 1.0,
+  shakeMost = 0.08,            -- the view never moves farther than this, in metres
+  shakeFade = 7,               -- how fast a shake dies away
+  stepMinScale = 3.0,          -- footsteps are felt from this size up
+  sounds = {                   -- the game's own names for sounds; empty plays nothing
+    growStart = '', growing = '', growEnd = '', shrinkStart = '', footstep = '',
+  },
   slowWithSize = true,         -- a bigger follower moves slower (and a smaller one quicker), as weight would have it
   scaleWhen = 2,               -- which passes of a frame carry the size: 2 the last only, 1 all but the animation's, 0 all
   scaleFrom = 6,               -- how the size is applied: 6 from the Hips (see red4ext/CompanionScale for the rest)

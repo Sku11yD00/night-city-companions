@@ -7,6 +7,7 @@
 local U = require('modules/util')
 local C = require('modules/config')
 local R = require('modules/roster')
+local E = require('modules/events')
 
 local G = {}
 -- Looked up on first use, not while the mod's files load: the game is not there yet at that point.
@@ -188,7 +189,20 @@ function G.update(dt)
       if math.abs(target - now) <= step then now = target
       elseif target > now then now = now + step
       else now = now - step end
+      local previous = f.scale or 1
       f.scale = now
+      if R.alive(f) then
+        if not f.growing then
+          f.growing = true
+          E.emit('growthStarted', f, previous, target)
+        end
+        f.growingAt = os.clock()
+        E.emit('sizeChanged', f, now, previous, dt)
+      end
+    elseif f.growing and os.clock() - (f.growingAt or 0) > 0.5 then
+      -- arrived, and stayed: slow steady growth is one long change, not hundreds of small ones
+      f.growing = false
+      if R.alive(f) then E.emit('growthFinished', f, now) end
     end
     if moving or periodic then
       if not R.alive(f) then f.scale = 1.0
