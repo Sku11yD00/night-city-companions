@@ -52,6 +52,12 @@ E.on('sizeChanged', function(f, scale, previous, dt)
   X.sound('growing', 1.5)
 end)
 
+E.on('growthSpurt', function(f, from, to)
+  X.sound('spurt', 0.5)
+  if C.v.shakeOnGrowth then X.kick((C.v.shakeGrowth or 1) * 0.03) end
+  pcall(function() U.say('%s has a growth spurt', f.name) end)
+end)
+
 E.on('growthFinished', function(f, scale)
   U.trace('growth %s: arrived at %.2f', f.name, scale)
   X.sound('growEnd', 0.5)

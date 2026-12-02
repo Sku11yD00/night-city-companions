@@ -24,7 +24,7 @@ local C = load('modules/config')
 local R = load('modules/roster')
 local Chat = load('modules/chat')
 local G = load('modules/growth') or { available = false, update = function() end, releaseAll = function() end,
-  nudge = function() end, reset = function() end, setTarget = function() end, lookUp = function() end }
+  nudge = function() end, reset = function() end, spurt = function() end, setTarget = function() end, lookUp = function() end }
 local Ride = load('modules/ride')
 local Solid = load('modules/solid') or { update = function() end }
 local Events = load('modules/events') or { on = function() end, off = function() end, emit = function() end }
@@ -52,6 +52,7 @@ registerHotkey('vrc_bring', 'Companions: bring followers to me', function()
 end)
 registerHotkey('vrc_grow', 'Companions: grow selected (+0.5x)', function() G.nudge(R.current(), 0.5) end)
 registerHotkey('vrc_shrink', 'Companions: shrink selected (-0.5x)', function() G.nudge(R.current(), -0.5) end)
+registerHotkey('vrc_spurt', 'Companions: growth spurt now', function() G.spurt(R.current()) end)
 registerHotkey('vrc_size_reset', 'Companions: normal size', function() G.reset(R.current()) end)
 registerHotkey('vrc_climb', 'Companions: climb on / get down', function()
   if Ride.state == 'none' then Ride.start() else Ride.dismount() end
@@ -249,6 +250,16 @@ local function sizeTab(f)
     v, c = ImGui.SliderFloat('Growth per minute', C.v.gradualPerMinute, 0.01, 1.0, '%.2fx')
     if c then C.v.gradualPerMinute = v C.save() end
   end
+  v, c = ImGui.Checkbox('Growth spurts at random', C.v.spurts) if c then C.v.spurts = v C.save() end
+  ImGui.SameLine()
+  if ImGui.Button('Spurt now') then G.spurt(f) end
+  if C.v.spurts then
+    v, c = ImGui.SliderFloat('Soonest next spurt', C.v.spurtEveryLeast, 5, 600, '%.0f s') if c then C.v.spurtEveryLeast = v C.save() end
+    v, c = ImGui.SliderFloat('Latest next spurt', C.v.spurtEveryMost, 5, 1200, '%.0f s') if c then C.v.spurtEveryMost = v C.save() end
+  end
+  v, c = ImGui.SliderFloat('Smallest spurt', C.v.spurtLeast * 100, 1, 200, '+%.0f%%') if c then C.v.spurtLeast = v / 100 C.save() end
+  v, c = ImGui.SliderFloat('Biggest spurt', C.v.spurtMost * 100, 1, 300, '+%.0f%%') if c then C.v.spurtMost = v / 100 C.save() end
+  v, c = ImGui.SliderFloat('Spurt speed', C.v.spurtSpeed, 0.2, 6.0, '%.1f') if c then C.v.spurtSpeed = v C.save() end
   v, c = ImGui.Checkbox('Bigger moves slower', C.v.slowWithSize) if c then C.v.slowWithSize = v C.save() end
   v, c = ImGui.Checkbox('Full detail at any distance', C.v.fullDetail) if c then C.v.fullDetail = v C.save() end
   v, c = ImGui.Checkbox('Solid body (a big follower pushes you out of the way)', C.v.solidBody) if c then C.v.solidBody = v C.save() end
@@ -279,7 +290,7 @@ local function sizeTab(f)
 end
 
 local soundSlots = { { 'growStart', 'Growth starts' }, { 'growing', 'While growing' }, { 'growEnd', 'Growth ends' },
-  { 'shrinkStart', 'Shrinking starts' }, { 'footstep', 'Footstep' } }
+  { 'shrinkStart', 'Shrinking starts' }, { 'footstep', 'Footstep' }, { 'spurt', 'Growth spurt' } }
 -- names worth trying; which of them the game really has is found by pressing Test
 local soundIdeas = { 'ui_jingle_quest_new', 'ui_loot_rarity_legendary', 'ui_hacking_access_granted', 'ui_menu_onpress',
   'ui_phone_initiation_call', 'w_melee_fists_impact', 'w_melee_hammer_impact', 'v_car_impact_heavy',

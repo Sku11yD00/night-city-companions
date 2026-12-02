@@ -164,6 +164,37 @@ function G.nudge(f, by)
   G.setTarget(f, (f.targetScale or 1) + by)
 end
 
+-- GROWTH SPURTS: now and then a follower shoots up all at once, by a part of their own size, much faster than a
+-- size asked for by hand. `spurt` does one; with the option on, each follower has them at random.
+function G.spurt(f)
+  if not f or not R.alive(f) then return end
+  local lo, hi = C.v.spurtLeast or 0.15, C.v.spurtMost or 0.6
+  if hi < lo then lo, hi = hi, lo end
+  local by = lo + math.random() * (hi - lo)
+  local from = f.targetScale or f.scale or 1
+  local to = U.clamp(from * (1 + by), C.v.minScale, C.v.maxScale)
+  if to - from < 0.01 then return end      -- already as big as allowed
+  f.targetScale = to
+  f.spurting = true
+  R.save()
+  U.trace('spurt %s: %.2f to %.2f', f.name, from, to)
+  E.emit('growthSpurt', f, from, to)
+end
+
+local function spurts(f, dt)
+  if not C.v.spurts then f.spurtIn = nil return end
+  if not f.spurtIn then
+    local lo, hi = C.v.spurtEveryLeast or 60, C.v.spurtEveryMost or 240
+    if hi < lo then lo, hi = hi, lo end
+    f.spurtIn = lo + math.random() * (hi - lo)
+  end
+  f.spurtIn = f.spurtIn - dt
+  if f.spurtIn <= 0 then
+    f.spurtIn = nil
+    G.spurt(f)
+  end
+end
+
 function G.reset(f)
   if not f then return end
   f.targetScale = 1.0
@@ -180,13 +211,15 @@ function G.update(dt)
     if C.v.gradualGrowth and R.alive(f) then
       f.targetScale = math.min(C.v.maxScale, (f.targetScale or 1) + C.v.gradualPerMinute * dt / 60)
     end
+    if R.alive(f) then spurts(f, dt) end
     local target = U.clamp(f.targetScale or 1, C.v.minScale, C.v.maxScale)
     f.targetScale = target
     local now = f.scale or 1
     local moving = math.abs(target - now) > 1e-3
     if moving then
-      local step = C.v.growSpeed * dt * math.max(1, now)   -- the same feel at any size
-      if math.abs(target - now) <= step then now = target
+      local speed = f.spurting and math.max(C.v.growSpeed, C.v.spurtSpeed or 1.5) or C.v.growSpeed
+      local step = speed * dt * math.max(1, now)   -- the same feel at any size
+      if math.abs(target - now) <= step then now = target f.spurting = false
       elseif target > now then now = now + step
       else now = now - step end
       local previous = f.scale or 1

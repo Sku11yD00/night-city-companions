@@ -6,6 +6,7 @@
 -- f is the follower: f.name, f.entity (the game object), f.scale, f.targetScale.
 --   growthStarted (f, from, to)        the size began to move toward `to`
 --   sizeChanged   (f, scale, previous, dt) every frame the size moves; dt is the frame's length in seconds
+--   growthSpurt   (f, from, to)        a sudden spurt began (growthStarted follows as usual)
 --   growthFinished(f, scale)           the size arrived
 --   footstep      (f, side, place, distance)  a follower of at least `stepMinScale` put a foot down;
 --                                       side is 'Left' or 'Right', place is { x, y, z }, distance is to the player
