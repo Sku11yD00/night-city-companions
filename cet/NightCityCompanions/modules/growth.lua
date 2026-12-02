@@ -130,7 +130,7 @@ local function watchDetail(f)
   -- stand-in, in their place; walking back within about 30 m undoes it. So when most parts are found off they are
   -- switched back on (the same switch every follower already gets on arriving), and the part left on is taken for
   -- the stand-in and switched off until the player is near again.
-  if C.v.fullDetail and C.v.holdOutfit and off > on and off >= 4 then
+  if C.v.fullDetail and C.v.outfitTest and off > on and off >= 4 then
     f.holdLines = (f.holdLines or 0) + 1
     local say = f.holdLines <= 30
     if say then U.trace('outfit %s: %d parts were switched off at %.0f m; switching them back on', f.name, off, far) end
@@ -139,7 +139,7 @@ local function watchDetail(f)
       if pcall(function() c:Toggle(true) end) then back = back + 1 end
     end
     if say then U.trace('outfit %s: %d switched back on', f.name, back) end
-    if C.v.hideStandIn and on >= 1 and on <= 2 then
+    if C.v.outfitTestHide and on >= 1 and on <= 2 then
       f.standIns = f.standIns or {}
       for _, c in ipairs(isOn) do
         local name = '?'
@@ -150,7 +150,7 @@ local function watchDetail(f)
       f.standInFar = far
     end
     on, off = on + back, off - back
-  elseif f.standIns and (far >= 0 and far < math.max(8, (f.standInFar or 25) - 8) or not (C.v.holdOutfit and C.v.hideStandIn)) then
+  elseif f.standIns and (far >= 0 and far < math.max(8, (f.standInFar or 25) - 8) or not (C.v.outfitTest and C.v.outfitTestHide)) then
     -- near again: the game is back to its own way of showing them, so the stand-in goes back to how it was
     local n = 0
     for _, c in ipairs(f.standIns) do
