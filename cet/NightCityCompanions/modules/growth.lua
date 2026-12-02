@@ -192,7 +192,7 @@ function G.update(dt)
       local previous = f.scale or 1
       f.scale = now
       if R.alive(f) then
-        if not f.growing then
+        if not f.growing and math.abs(target - previous) > 0.01 then
           f.growing = true
           E.emit('growthStarted', f, previous, target)
         end
