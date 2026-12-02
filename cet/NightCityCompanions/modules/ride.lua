@@ -18,13 +18,38 @@ Ride.mount = 1
 
 local climb = { t = 0, from = nil }
 
+-- LOOKING AROUND WHILE HELD. The player is put at the riding spot every frame, and that takes a facing with it. Read
+-- back from the player, the facing is the one from the frame before, which undoes every turn of the mouse: up and
+-- down still worked (that is the camera's), side to side did not. So while riding the facing is kept here and turned
+-- by the look input itself (Ride.look, fed from the player's own input in init.lua).
+Ride.yaw = nil
+
 local function teleport(pos)
   local player = Game.GetPlayer()
   if not player then return end
   local rot
-  pcall(function() rot = player:GetWorldOrientation():ToEulerAngles() end)
-  rot = rot or EulerAngles.new(0, 0, player:GetWorldYaw())
+  if Ride.yaw then
+    rot = EulerAngles.new(0, 0, Ride.yaw)
+  else
+    pcall(function() rot = player:GetWorldOrientation():ToEulerAngles() end)
+    rot = rot or EulerAngles.new(0, 0, player:GetWorldYaw())
+  end
   Game.GetTeleportationFacility():Teleport(player, pos, rot)
+end
+
+local function takeYaw()
+  local player = Game.GetPlayer()
+  Ride.yaw = nil
+  pcall(function() Ride.yaw = player:GetWorldOrientation():ToEulerAngles().yaw end)
+  if not Ride.yaw then pcall(function() Ride.yaw = player:GetWorldYaw() end) end
+end
+
+-- value: how far the mouse moved, or how far the stick is pushed (-1..1)
+function Ride.look(value, stick)
+  if Ride.state == 'none' or not Ride.yaw or not value then return end
+  local turn = stick and value * (C.v.rideLookStick or 2.5) or value * (C.v.rideLookMouse or 0.05)
+  Ride.yaw = (Ride.yaw - turn) % 360
+  if Ride.yaw > 180 then Ride.yaw = Ride.yaw - 360 end
 end
 
 -- A riding spot sits on the follower's own bone when the plugin can say where that is, so it leans, turns and
@@ -71,6 +96,7 @@ function Ride.start(f, index)
   local player = Game.GetPlayer()
   if not player then return end
   Ride.follower, Ride.mount = f, index or Ride.mount
+  takeYaw()
   f.riding = true
   if C.v.comfortFade or C.v.climbSeconds <= 0 then
     Ride.state = 'mounted'
@@ -86,13 +112,14 @@ end
 function Ride.dismount()
   local f = Ride.follower
   Ride.state, Ride.follower = 'none', nil
-  if not f then return end
+  if not f then Ride.yaw = nil return end
   f.riding = false
   if R.alive(f) then
     -- set down beside them, on their right, at their feet
     local p = U.localToWorld(f.entity, { 0.6, 0.2, 0.0 }, f.scale or 1)
     teleport(Vector4.new(p.x, p.y, f.entity:GetWorldPosition().z + 0.1, 1.0))
   end
+  Ride.yaw = nil
 end
 
 function Ride.cycleMount()

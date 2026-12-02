@@ -104,6 +104,14 @@ registerForEvent('onInit', function()
   end)
   pcall(function()
     Observe('QuestTrackerGameController', 'OnInitialize', function() session.hud = true end)
+    -- the look input, for turning the view while riding (see Ride.look)
+    Observe('PlayerPuppet', 'OnAction', function(_, action)
+      if Ride.state == 'none' then return end
+      local name
+      pcall(function() name = Game.NameToString(ListenerAction.GetName(action)) end)
+      if name == 'CameraMouseX' then Ride.look(ListenerAction.GetValue(action), false)
+      elseif name == 'CameraX' or name == 'right_stick_x' then Ride.look(ListenerAction.GetValue(action), true) end
+    end)
   end)
   pcall(function()
     ObserveBefore('PlayerPuppet', 'OnDetach', function()
@@ -321,6 +329,8 @@ local function rideTab(f)
   end
   local v, c
   v, c = ImGui.SliderFloat('Climb time', C.v.climbSeconds, 0, 5, '%.1fs') if c then C.v.climbSeconds = v C.save() end
+  v, c = ImGui.SliderFloat('Look speed while riding (mouse)', C.v.rideLookMouse, 0.005, 0.3, '%.3f') if c then C.v.rideLookMouse = v C.save() end
+  v, c = ImGui.SliderFloat('Look speed while riding (stick)', C.v.rideLookStick, 0.5, 8, '%.1f') if c then C.v.rideLookStick = v C.save() end
   v, c = ImGui.Checkbox('Comfort: no climb movement', C.v.comfortFade) if c then C.v.comfortFade = v C.save() end
   v, c = ImGui.SliderFloat('Smallest size to climb', C.v.rideMinScale, 1.0, 10.0, '%.1fx')
   if c then C.v.rideMinScale = v C.save() end

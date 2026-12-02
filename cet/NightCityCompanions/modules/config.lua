@@ -45,6 +45,8 @@ C.defaults = {
   minScale = 0.25,
   maxScale = 12.0,
   -- climbing and riding
+  rideLookMouse = 0.05,        -- degrees turned per unit of mouse movement while riding
+  rideLookStick = 2.5,         -- degrees a frame at full stick
   rideMinScale = 3.0,          -- a follower must be at least this big to climb
   climbSeconds = 1.6,          -- the climb from the ground to the mount point (0 = instant)
   comfortFade = false,         -- skip the climb movement and jump straight up (less motion)
