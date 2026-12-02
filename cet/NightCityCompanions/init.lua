@@ -275,6 +275,7 @@ local function sizeTab(f)
   v, c = ImGui.SliderFloat('Sink back between surges', C.v.spurtDip, 0.0, 4.0, '%.1f') if c then C.v.spurtDip = v C.save() end
   v, c = ImGui.Checkbox('Bigger moves slower', C.v.slowWithSize) if c then C.v.slowWithSize = v C.save() end
   v, c = ImGui.Checkbox('Full detail at any distance', C.v.fullDetail) if c then C.v.fullDetail = v C.save() end
+  v, c = ImGui.Checkbox('Experimental: never swap to the far-away model', C.v.keepOutfit) if c then C.v.keepOutfit = v C.save() end
   v, c = ImGui.Checkbox('Solid body (a big follower pushes you out of the way)', C.v.solidBody) if c then C.v.solidBody = v C.save() end
   v, c = ImGui.SliderFloat('Largest size', C.v.maxScale, 1.0, 50.0, '%.1fx') if c then C.v.maxScale = v C.save() end
   ImGui.Separator()

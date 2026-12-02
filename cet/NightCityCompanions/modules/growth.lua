@@ -101,7 +101,7 @@ G.setPace = setPace
 -- body, or new clothes, start untold). A part takes the level when it is made, so each is switched off and on once.
 local function detail(f)
   if not C.v.fullDetail or not f.entity then return end
-  if os.clock() - (f.detailAt or 0) < 2 then return end
+  if os.clock() - (f.detailAt or 0) < (C.v.keepOutfit and 2 or 10) then return end
   f.detailAt = os.clock()
   local parts
   local ok, err = pcall(function() parts = f.entity:GetComponents() end)
@@ -124,10 +124,11 @@ local function detail(f)
         -- how the part is shown by distance: 0 always, 1 with the full outfit, 2 only as the far-away stand-in
         local mode
         pcall(function() mode = EnumInt(c.LODMode) end)
-        if mesh and mode == 2 then
+        if mesh and mode == 2 and C.v.keepOutfit then
           -- THE STAND-IN. From far away the game hides the whole outfit and shows this one coarse mesh instead,
           -- and "far" is measured from the feet, so a rider on a giant's shoulder is far away. It is kept off.
           if c:IsEnabled() then
+            U.trace('detail %s: switching off the far stand-in %s', f.name, key)
             c:Toggle(false)
             proxies = proxies + 1
           end
@@ -138,7 +139,7 @@ local function detail(f)
           changed = changed + 1
           f.detailDone[key] = nil
         end
-        if mesh and mode == 1 then
+        if mesh and mode == 1 and C.v.keepOutfit then
           c.LODMode = entMeshComponentLODMode.AlwaysVisible
           always = always + 1
           f.detailDone[key] = nil
@@ -153,8 +154,9 @@ local function detail(f)
             c:Toggle(true)
             cycled = cycled + 1
           end
-        elseif mesh and f.detailOn[key] and not c:IsEnabled() then
+        elseif mesh and C.v.keepOutfit and f.detailOn[key] and not c:IsEnabled() then
           -- the game switched off a part that was on: back on
+          U.trace('detail %s: putting back %s', f.name, key)
           c:Toggle(true)
           restored = restored + 1
         end

@@ -36,6 +36,7 @@ C.defaults = {
   sounds = {                   -- the game's own names for sounds; empty plays nothing
     growStart = '', growing = '', growEnd = '', shrinkStart = '', footstep = '', spurt = '', pulse = '',
   },
+  keepOutfit = false,          -- experimental: full outfit always shown and the far-away stand-in kept off
   slowWithSize = true,         -- a bigger follower moves slower (and a smaller one quicker), as weight would have it
   scaleWhen = 2,               -- which passes of a frame carry the size: 2 the last only, 1 all but the animation's, 0 all
   scaleFrom = 6,               -- how the size is applied: 6 from the Hips (see red4ext/CompanionScale for the rest)
