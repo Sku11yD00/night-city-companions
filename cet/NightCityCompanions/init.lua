@@ -24,7 +24,7 @@ local C = load('modules/config')
 local R = load('modules/roster')
 local Chat = load('modules/chat')
 local G = load('modules/growth') or { available = false, update = function() end, releaseAll = function() end,
-  nudge = function() end, reset = function() end, spurt = function() end, setTarget = function() end, lookUp = function() end }
+  nudge = function() end, reset = function() end, spurt = function() end, spurtSettingsChanged = function() end, setTarget = function() end, lookUp = function() end }
 local Ride = load('modules/ride')
 local Solid = load('modules/solid') or { update = function() end }
 local Events = load('modules/events') or { on = function() end, off = function() end, emit = function() end }
@@ -254,8 +254,19 @@ local function sizeTab(f)
   ImGui.SameLine()
   if ImGui.Button('Spurt now') then G.spurt(f) end
   if C.v.spurts then
-    v, c = ImGui.SliderFloat('Soonest next spurt', C.v.spurtEveryLeast, 5, 600, '%.0f s') if c then C.v.spurtEveryLeast = v C.save() end
-    v, c = ImGui.SliderFloat('Latest next spurt', C.v.spurtEveryMost, 5, 1200, '%.0f s') if c then C.v.spurtEveryMost = v C.save() end
+    v, c = ImGui.SliderFloat('Soonest next spurt', C.v.spurtEveryLeast, 5, 600, '%.0f s')
+    if c then
+      C.v.spurtEveryLeast = v
+      if C.v.spurtEveryMost < v then C.v.spurtEveryMost = v end
+      C.save() G.spurtSettingsChanged()
+    end
+    v, c = ImGui.SliderFloat('Latest next spurt', C.v.spurtEveryMost, 5, 1200, '%.0f s')
+    if c then
+      C.v.spurtEveryMost = v
+      if C.v.spurtEveryLeast > v then C.v.spurtEveryLeast = v end
+      C.save() G.spurtSettingsChanged()
+    end
+    if f.spurtIn then ImGui.Text(string.format('Next spurt for %s in %.0f s', f.name, f.spurtIn)) end
   end
   v, c = ImGui.SliderFloat('Smallest spurt', C.v.spurtLeast * 100, 1, 200, '+%.0f%%') if c then C.v.spurtLeast = v / 100 C.save() end
   v, c = ImGui.SliderFloat('Biggest spurt', C.v.spurtMost * 100, 1, 300, '+%.0f%%') if c then C.v.spurtMost = v / 100 C.save() end

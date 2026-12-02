@@ -101,7 +101,7 @@ G.setPace = setPace
 -- body, or new clothes, start untold). A part takes the level when it is made, so each is switched off and on once.
 local function detail(f)
   if not C.v.fullDetail or not f.entity then return end
-  if os.clock() - (f.detailAt or 0) < 10 then return end
+  if os.clock() - (f.detailAt or 0) < 2 then return end
   f.detailAt = os.clock()
   local parts
   local ok, err = pcall(function() parts = f.entity:GetComponents() end)
@@ -109,28 +109,54 @@ local function detail(f)
     if not f.detailFailed then f.detailFailed = true U.trace('detail %s: no list of parts (%s)', f.name, tostring(err)) end
     return
   end
-  f.detailDone = f.detailDone or {}
-  local visual, changed, anim, cycled, kinds = 0, 0, 0, 0, {}
+  -- a new body starts untold
+  local body = 'one'
+  pcall(function() body = tostring(f.entity:GetEntityID().hash) end)
+  if f.detailBody ~= body or not f.detailDone then f.detailBody, f.detailDone, f.detailOn = body, {}, {} end
+  local visual, changed, anim, cycled, always, proxies, restored = 0, 0, 0, 0, 0, 0, 0
   for _, c in ipairs(parts) do
     pcall(function()
       if c:IsA('entIVisualComponent') then
         visual = visual + 1
         local key = tostring(c:GetName())
+        local cls = tostring(c:GetClassName())
+        local mesh = cls:find('Mesh') or cls:find('Cloth')
+        -- how the part is shown by distance: 0 always, 1 with the full outfit, 2 only as the far-away stand-in
+        local mode
+        pcall(function() mode = EnumInt(c.LODMode) end)
+        if mesh and mode == 2 then
+          -- THE STAND-IN. From far away the game hides the whole outfit and shows this one coarse mesh instead,
+          -- and "far" is measured from the feet, so a rider on a giant's shoulder is far away. It is kept off.
+          if c:IsEnabled() then
+            c:Toggle(false)
+            proxies = proxies + 1
+          end
+          return
+        end
         if c.forceLODLevel ~= 0 then
           c.forceLODLevel = 0
           changed = changed + 1
           f.detailDone[key] = nil
         end
+        if mesh and mode == 1 then
+          c.LODMode = entMeshComponentLODMode.AlwaysVisible
+          always = always + 1
+          f.detailDone[key] = nil
+        end
         pcall(function() if c.forcedLodDistance ~= entForcedLodDistance.Cinematic then c.forcedLodDistance = entForcedLodDistance.Cinematic end end)
         if not f.detailDone[key] then
+          -- a part takes its settings when it is made, so it is switched off and on once
           f.detailDone[key] = true
-          local cls = tostring(c:GetClassName())
-          kinds[cls] = (kinds[cls] or 0) + 1
-          if (cls:find('Mesh') or cls:find('Cloth')) and c:IsEnabled() then
+          if mesh and c:IsEnabled() then
+            f.detailOn[key] = true
             c:Toggle(false)
             c:Toggle(true)
             cycled = cycled + 1
           end
+        elseif mesh and f.detailOn[key] and not c:IsEnabled() then
+          -- the game switched off a part that was on: back on
+          c:Toggle(true)
+          restored = restored + 1
         end
       elseif c:IsA('entAnimatedComponent') then
         if c.clientForcedLod ~= 0 or c.serverForcedLod ~= 0 then
@@ -144,11 +170,18 @@ local function detail(f)
       end
     end)
   end
-  if changed > 0 or anim > 0 or cycled > 0 then
-    local list = {}
-    for k, n in pairs(kinds) do list[#list + 1] = k .. ' x' .. n end
-    U.trace('detail %s: %d visual parts, %d newly set to the finest level, %d switched off and on, %d animation parts set to full (%s)',
-      f.name, visual, changed, cycled, anim, table.concat(list, ', '))
+  if changed + anim + cycled + always + proxies + restored > 0 then
+    f.detailLines = (f.detailLines or 0) + 1
+    if f.detailLines <= 40 or f.detailLines % 50 == 0 then
+      local far = -1
+      pcall(function()
+        local a, b = Game.GetPlayer():GetWorldPosition(), f.entity:GetWorldPosition()
+        far = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+      end)
+      U.trace('detail %s (%.0f m away): %d visual parts; finest level set on %d, always-shown set on %d, switched off and on %d, '
+        .. 'far stand-ins switched off %d, parts the game had switched off put back %d, animation parts set to full %d',
+        f.name, far, visual, changed, always, cycled, proxies, restored, anim)
+    end
   end
 end
 G.detail = detail
@@ -179,6 +212,12 @@ function G.spurt(f)
   R.save()
   U.trace('spurt %s: %.2f to %.2f', f.name, from, to)
   E.emit('growthSpurt', f, from, to)
+end
+
+-- The waits were changed in the window: every follower draws a new one, or a long wait drawn under the old settings
+-- would still have to run out first.
+function G.spurtSettingsChanged()
+  for _, f in ipairs(R.list) do f.spurtIn = nil end
 end
 
 local function spurts(f, dt)
