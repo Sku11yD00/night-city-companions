@@ -123,7 +123,7 @@ local function detail(f)
         local mesh = cls:find('Mesh') or cls:find('Cloth')
         -- how the part is shown by distance: 0 always, 1 with the full outfit, 2 only as the far-away stand-in
         local mode
-        pcall(function() mode = EnumInt(c.LODMode) end)
+        if C.v.keepOutfit and mesh then pcall(function() mode = EnumInt(c.LODMode) end) end
         if mesh and mode == 2 and C.v.keepOutfit then
           -- THE STAND-IN. From far away the game hides the whole outfit and shows this one coarse mesh instead,
           -- and "far" is measured from the feet, so a rider on a giant's shoulder is far away. It is kept off.
