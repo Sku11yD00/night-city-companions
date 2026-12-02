@@ -270,7 +270,9 @@ local function sizeTab(f)
   end
   v, c = ImGui.SliderFloat('Smallest spurt', C.v.spurtLeast * 100, 1, 200, '+%.0f%%') if c then C.v.spurtLeast = v / 100 C.save() end
   v, c = ImGui.SliderFloat('Biggest spurt', C.v.spurtMost * 100, 1, 300, '+%.0f%%') if c then C.v.spurtMost = v / 100 C.save() end
-  v, c = ImGui.SliderFloat('Spurt speed', C.v.spurtSpeed, 0.2, 6.0, '%.1f') if c then C.v.spurtSpeed = v C.save() end
+  v, c = ImGui.SliderInt('Surges in a spurt', math.floor(C.v.spurtPulses + 0.5), 1, 10) if c then C.v.spurtPulses = v C.save() end
+  v, c = ImGui.SliderFloat('Length of one surge', C.v.spurtPulseSeconds, 0.15, 3.0, '%.2f s') if c then C.v.spurtPulseSeconds = v C.save() end
+  v, c = ImGui.SliderFloat('Sink back between surges', C.v.spurtDip, 0.0, 4.0, '%.1f') if c then C.v.spurtDip = v C.save() end
   v, c = ImGui.Checkbox('Bigger moves slower', C.v.slowWithSize) if c then C.v.slowWithSize = v C.save() end
   v, c = ImGui.Checkbox('Full detail at any distance', C.v.fullDetail) if c then C.v.fullDetail = v C.save() end
   v, c = ImGui.Checkbox('Solid body (a big follower pushes you out of the way)', C.v.solidBody) if c then C.v.solidBody = v C.save() end
@@ -301,7 +303,7 @@ local function sizeTab(f)
 end
 
 local soundSlots = { { 'growStart', 'Growth starts' }, { 'growing', 'While growing' }, { 'growEnd', 'Growth ends' },
-  { 'shrinkStart', 'Shrinking starts' }, { 'footstep', 'Footstep' }, { 'spurt', 'Growth spurt' } }
+  { 'shrinkStart', 'Shrinking starts' }, { 'footstep', 'Footstep' }, { 'spurt', 'Growth spurt' }, { 'pulse', 'Each surge of a spurt' } }
 -- names worth trying; which of them the game really has is found by pressing Test
 local soundIdeas = { 'ui_jingle_quest_new', 'ui_loot_rarity_legendary', 'ui_hacking_access_granted', 'ui_menu_onpress',
   'ui_phone_initiation_call', 'w_melee_fists_impact', 'w_melee_hammer_impact', 'v_car_impact_heavy',

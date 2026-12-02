@@ -199,6 +199,13 @@ end
 
 -- GROWTH SPURTS: now and then a follower shoots up all at once, by a part of their own size, much faster than a
 -- size asked for by hand. `spurt` does one; with the option on, each follower has them at random.
+-- How far along a pulsing spurt is in size (0..1) at the part p (0..1) of its time: a steady climb with a wave on
+-- it. `dip` above 1 makes the wave steeper than the climb, so the size really sinks between the surges.
+local function pulsed(p, n, dip)
+  return p + dip / (2 * math.pi * n) * math.sin(2 * math.pi * n * p)
+end
+G.pulsed = pulsed
+
 function G.spurt(f)
   if not f or not R.alive(f) then return end
   local lo, hi = C.v.spurtLeast or 0.15, C.v.spurtMost or 0.6
@@ -208,7 +215,10 @@ function G.spurt(f)
   local to = U.clamp(from * (1 + by), C.v.minScale, C.v.maxScale)
   if to - from < 0.01 then return end      -- already as big as allowed
   f.targetScale = to
-  f.spurting = true
+  -- IN PULSES: the size surges, sinks back for a moment, and surges further, several times over, ending on `to`.
+  local pulses = math.max(1, math.floor((C.v.spurtPulses or 4) + 0.5))
+  f.pulse = { from = f.scale or from, to = to, t = 0, n = pulses, beat = 0,
+    time = pulses * math.max(0.15, C.v.spurtPulseSeconds or 0.7) }
   R.save()
   U.trace('spurt %s: %.2f to %.2f', f.name, from, to)
   E.emit('growthSpurt', f, from, to)
@@ -254,11 +264,33 @@ function G.update(dt)
     local target = U.clamp(f.targetScale or 1, C.v.minScale, C.v.maxScale)
     f.targetScale = target
     local now = f.scale or 1
-    local moving = math.abs(target - now) > 1e-3
+    local pulse = f.pulse
+    if pulse and (not R.alive(f) or math.abs(target - pulse.to) > 0.05) then pulse, f.pulse = nil, nil end   -- a size was asked for by hand
+    if pulse then
+      target, f.targetScale = pulse.to, pulse.to
+      pulse.t = pulse.t + dt
+      local p = math.min(1, pulse.t / pulse.time)
+      local previous = now
+      now = math.max(C.v.minScale, pulse.from + (pulse.to - pulse.from) * pulsed(p, pulse.n, C.v.spurtDip or 1.7))
+      if p >= 1 then now, f.pulse = pulse.to, nil end
+      f.scale = now
+      if not f.growing then
+        f.growing = true
+        E.emit('growthStarted', f, previous, pulse.to)
+      end
+      f.growingAt = os.clock()
+      local beat = math.min(pulse.n, math.floor(p * pulse.n) + 1)
+      if beat ~= pulse.beat then
+        pulse.beat = beat
+        E.emit('growthPulse', f, beat, pulse.n)
+      end
+      E.emit('sizeChanged', f, now, previous, dt)
+      send(f, now)
+    end
+    local moving = not pulse and math.abs(target - now) > 1e-3
     if moving then
-      local speed = f.spurting and math.max(C.v.growSpeed, C.v.spurtSpeed or 1.5) or C.v.growSpeed
-      local step = speed * dt * math.max(1, now)   -- the same feel at any size
-      if math.abs(target - now) <= step then now = target f.spurting = false
+      local step = C.v.growSpeed * dt * math.max(1, now)   -- the same feel at any size
+      if math.abs(target - now) <= step then now = target
       elseif target > now then now = now + step
       else now = now - step end
       local previous = f.scale or 1

@@ -58,6 +58,15 @@ E.on('growthSpurt', function(f, from, to)
   pcall(function() U.say('%s has a growth spurt', f.name) end)
 end)
 
+E.on('growthPulse', function(f, beat, of)
+  X.sound('pulse', 0.1)
+  if C.v.shakeOnGrowth and f.entity then
+    local p = f.entity:GetWorldPosition()
+    local near = U.clamp(1 - distanceTo({ p.x, p.y, p.z }) / (8 * math.max(f.scale or 1, 1)), 0, 1)
+    X.kick((C.v.shakeGrowth or 1) * near * 0.035)
+  end
+end)
+
 E.on('growthFinished', function(f, scale)
   U.trace('growth %s: arrived at %.2f', f.name, scale)
   X.sound('growEnd', 0.5)

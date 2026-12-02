@@ -34,7 +34,7 @@ C.defaults = {
   shakeFade = 7,               -- how fast a shake dies away
   stepMinScale = 3.0,          -- footsteps are felt from this size up
   sounds = {                   -- the game's own names for sounds; empty plays nothing
-    growStart = '', growing = '', growEnd = '', shrinkStart = '', footstep = '', spurt = '',
+    growStart = '', growing = '', growEnd = '', shrinkStart = '', footstep = '', spurt = '', pulse = '',
   },
   slowWithSize = true,         -- a bigger follower moves slower (and a smaller one quicker), as weight would have it
   scaleWhen = 2,               -- which passes of a frame carry the size: 2 the last only, 1 all but the animation's, 0 all
@@ -47,7 +47,9 @@ C.defaults = {
   spurtEveryMost = 240,
   spurtLeast = 0.15,           -- how much of their own size one spurt adds, at least and at most
   spurtMost = 0.6,
-  spurtSpeed = 1.5,            -- how fast a spurt goes
+  spurtPulses = 4,             -- a spurt comes in this many surges
+  spurtPulseSeconds = 0.7,     -- how long one surge takes
+  spurtDip = 1.7,              -- how far the size sinks back between surges (1 or less: it only pauses)
   minScale = 0.25,
   maxScale = 12.0,
   -- climbing and riding
