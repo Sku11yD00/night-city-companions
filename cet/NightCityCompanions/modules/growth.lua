@@ -99,6 +99,43 @@ G.setPace = setPace
 -- steps, by how far away they stand -- which is wrong for someone the size of a building. For a follower every
 -- visual part is told to use its finest level and the animation its fullest, said again every ten seconds (a new
 -- body, or new clothes, start untold). A part takes the level when it is made, so each is switched off and on once.
+-- A look, changing nothing: how many of the follower's mesh parts are switched on, written down with the distance
+-- and the size each time the number changes. If the game swaps the outfit for its far-away stand-in by switching
+-- parts off and on, this shows it, and at what distance.
+local function watchDetail(f)
+  if not f.entity or os.clock() - (f.watchAt or 0) < 1 then return end
+  f.watchAt = os.clock()
+  local parts
+  if not pcall(function() parts = f.entity:GetComponents() end) or not parts then return end
+  local on, off = 0, 0
+  for _, c in ipairs(parts) do
+    pcall(function()
+      if c:IsA('entIVisualComponent') then
+        local cls = tostring(c:GetClassName())
+        if cls:find('Mesh') or cls:find('Cloth') then
+          if c:IsEnabled() then on = on + 1 else off = off + 1 end
+        end
+      end
+    end)
+  end
+  local far, high = -1, 0
+  pcall(function()
+    local a, b = Game.GetPlayer():GetWorldPosition(), f.entity:GetWorldPosition()
+    far = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+    high = a.z - b.z
+  end)
+  local band = far < 0 and -1 or math.floor(far / 10)
+  local key = on .. '/' .. off
+  if f.watchKey ~= key or f.watchBand ~= band then
+    f.watchLines = (f.watchLines or 0) + 1
+    if f.watchKey ~= key or f.watchLines <= 200 then
+      U.trace('look %s: %d mesh parts on, %d off; player %.0f m from the feet (%.0f m up), size %.2f%s', f.name, on, off,
+        far, high, f.scale or 1, f.riding and ', riding' or '')
+    end
+    f.watchKey, f.watchBand = key, band
+  end
+end
+
 local function detail(f)
   if not C.v.fullDetail or not f.entity then return end
   if os.clock() - (f.detailAt or 0) < (C.v.keepOutfit and 2 or 10) then return end
@@ -314,7 +351,7 @@ function G.update(dt)
       if not R.alive(f) then f.scale = 1.0
       else
         send(f, f.scale)
-        if periodic then setPace(f, f.scale) detail(f) end
+        if periodic then setPace(f, f.scale) detail(f) watchDetail(f) end
       end
     end
   end
