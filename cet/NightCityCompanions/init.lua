@@ -359,6 +359,8 @@ local function rideTab(f)
   v, c = ImGui.Checkbox('Comfort: no climb movement', C.v.comfortFade) if c then C.v.comfortFade = v C.save() end
   v, c = ImGui.SliderFloat('Smallest size to climb', C.v.rideMinScale, 1.0, 10.0, '%.1fx')
   if c then C.v.rideMinScale = v C.save() end
+  v, c = ImGui.SliderInt('Test: hold me in place every N frames', math.floor((C.v.rideHoldEvery or 1) + 0.5), 1, 120)
+  if c then C.v.rideHoldEvery = v C.save() end
   if ImGui.CollapsingHeader('Tune riding spot') then
     local m = C.v.mounts[Ride.mount]
     local labels = { 'Right / left', 'Forward / back', 'Height' }

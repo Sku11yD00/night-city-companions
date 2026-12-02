@@ -173,7 +173,12 @@ function Ride.update(dt)
     teleport(Vector4.new(x, y, z, 1.0))
     if k >= 1 then Ride.state = 'mounted' end
   elseif Ride.state == 'mounted' then
-    teleport(mountPoint(f, Ride.mount))
+    -- TEST (rideHoldEvery above 1): the hold is only applied every so many frames. Putting the player in place is a
+    -- teleport, and the game may be dropping the follower's detail because it sees a teleport every frame; if the
+    -- detail comes back between holds, that is the cause.
+    Ride.frame = (Ride.frame or 0) + 1
+    local every = math.max(1, math.floor((C.v.rideHoldEvery or 1) + 0.5))
+    if Ride.frame % every == 0 then teleport(mountPoint(f, Ride.mount)) end
   end
 end
 
