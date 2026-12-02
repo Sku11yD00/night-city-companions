@@ -12,7 +12,7 @@ local okSolid, Solid = pcall(require, 'modules/solid')
 if not okSolid then Solid = nil end
 
 local Ride = {}
-Ride.state = 'none'     -- none | climbing | mounted
+Ride.state = 'none'     -- none | climbing | mounted | landing
 Ride.follower = nil
 Ride.mount = 1
 
@@ -46,7 +46,7 @@ end
 
 -- value: how far the mouse moved, or how far the stick is pushed (-1..1)
 function Ride.look(value, stick)
-  if Ride.state == 'none' or not Ride.yaw or not value then return end
+  if Ride.state == 'none' or Ride.state == 'landing' or not Ride.yaw or not value then return end
   local turn = stick and value * (C.v.rideLookStick or 2.5) or value * (C.v.rideLookMouse or 0.05)
   Ride.yaw = (Ride.yaw - turn) % 360
   if Ride.yaw > 180 then Ride.yaw = Ride.yaw - 360 end
@@ -109,17 +109,28 @@ function Ride.start(f, index)
   U.say('climbing onto %s', f.name)
 end
 
+-- GETTING DOWN. One move to the ground was not enough: it is asked for in the same frame as the hold at the riding
+-- spot, and the game kept the hold, so the player was let go in mid-air and fell. So getting down is a short state of
+-- its own: the player is held at a spot on the ground beside the follower for a moment, which also lets the game
+-- forget the fall it thinks it is in.
+local land = { t = 0, pos = nil }
+
 function Ride.dismount()
   local f = Ride.follower
-  Ride.state, Ride.follower = 'none', nil
-  if not f then Ride.yaw = nil return end
-  f.riding = false
-  if R.alive(f) then
-    -- set down beside them, on their right, at their feet
-    local p = U.localToWorld(f.entity, { 0.6, 0.2, 0.0 }, f.scale or 1)
-    teleport(Vector4.new(p.x, p.y, f.entity:GetWorldPosition().z + 0.1, 1.0))
+  if Ride.state == 'landing' then return end
+  if not f or not R.alive(f) then
+    if f then f.riding = false end
+    Ride.state, Ride.follower, Ride.yaw = 'none', nil, nil
+    return
   end
-  Ride.yaw = nil
+  -- beside them on their right: clear of their body at any size, but not a whole body-width away
+  local s = math.max(1, f.scale or 1)
+  local p = U.localToWorld(f.entity, { 0.35 + 1.5 / s, 0.1, 0.0 }, s)
+  land.pos = Vector4.new(p.x, p.y, f.entity:GetWorldPosition().z + 0.15, 1.0)
+  land.t = 0
+  Ride.state = 'landing'
+  U.trace('ride %s: getting down to %.1f %.1f %.1f', f.name, land.pos.x, land.pos.y, land.pos.z)
+  teleport(land.pos)
 end
 
 function Ride.cycleMount()
@@ -161,7 +172,15 @@ function Ride.update(dt)
     Ride.state, Ride.follower = 'none', nil
     return
   end
-  if Ride.state == 'climbing' then
+  if Ride.state == 'landing' then
+    land.t = land.t + dt
+    teleport(land.pos)
+    if land.t >= (C.v.rideLandSeconds or 0.4) then
+      f.riding = false
+      Ride.state, Ride.follower, Ride.yaw = 'none', nil, nil
+      U.trace('ride %s: on the ground', f.name)
+    end
+  elseif Ride.state == 'climbing' then
     climb.t = climb.t + dt
     local k = smooth(climb.t / math.max(0.05, C.v.climbSeconds))
     local to = mountPoint(f, Ride.mount)
