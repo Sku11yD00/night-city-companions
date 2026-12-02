@@ -36,6 +36,8 @@ C.defaults = {
   sounds = {                   -- the game's own names for sounds; empty plays nothing
     growStart = '', growing = '', growEnd = '', shrinkStart = '', footstep = '', spurt = '', pulse = '',
   },
+  holdOutfit = true,           -- parts the game switches off when the player is far from the feet are switched back on
+  hideStandIn = true,          -- and the coarse far-away stand-in is switched off meanwhile
   keepOutfit = false,          -- experimental: full outfit always shown and the far-away stand-in kept off
   slowWithSize = true,         -- a bigger follower moves slower (and a smaller one quicker), as weight would have it
   scaleWhen = 2,               -- which passes of a frame carry the size: 2 the last only, 1 all but the animation's, 0 all

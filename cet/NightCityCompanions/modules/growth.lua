@@ -108,12 +108,13 @@ local function watchDetail(f)
   local parts
   if not pcall(function() parts = f.entity:GetComponents() end) or not parts then return end
   local on, off = 0, 0
+  local isOn, isOff = {}, {}
   for _, c in ipairs(parts) do
     pcall(function()
       if c:IsA('entIVisualComponent') then
         local cls = tostring(c:GetClassName())
         if cls:find('Mesh') or cls:find('Cloth') then
-          if c:IsEnabled() then on = on + 1 else off = off + 1 end
+          if c:IsEnabled() then on = on + 1 isOn[#isOn + 1] = c else off = off + 1 isOff[#isOff + 1] = c end
         end
       end
     end)
@@ -124,6 +125,40 @@ local function watchDetail(f)
     far = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
     high = a.z - b.z
   end)
+  -- KEEPING THE OUTFIT. Measured in game: once the player is about 25 m from the follower's feet (which riding a
+  -- tall one always is) the game switches all but one of the mesh parts off, and shows that one, the far-away
+  -- stand-in, in their place; walking back within about 30 m undoes it. So when most parts are found off they are
+  -- switched back on (the same switch every follower already gets on arriving), and the part left on is taken for
+  -- the stand-in and switched off until the player is near again.
+  if C.v.fullDetail and C.v.holdOutfit and off > on and off >= 4 then
+    f.holdLines = (f.holdLines or 0) + 1
+    local say = f.holdLines <= 30
+    if say then U.trace('outfit %s: %d parts were switched off at %.0f m; switching them back on', f.name, off, far) end
+    local back = 0
+    for _, c in ipairs(isOff) do
+      if pcall(function() c:Toggle(true) end) then back = back + 1 end
+    end
+    if say then U.trace('outfit %s: %d switched back on', f.name, back) end
+    if C.v.hideStandIn and on >= 1 and on <= 2 then
+      f.standIns = f.standIns or {}
+      for _, c in ipairs(isOn) do
+        local name = '?'
+        pcall(function() name = tostring(c:GetName()) .. ' (' .. tostring(c:GetClassName()) .. ')' end)
+        if say then U.trace('outfit %s: taking %s for the stand-in, switching it off', f.name, name) end
+        if pcall(function() c:Toggle(false) end) then f.standIns[#f.standIns + 1] = c end
+      end
+      f.standInFar = far
+    end
+    on, off = on + back, off - back
+  elseif f.standIns and (far >= 0 and far < math.max(8, (f.standInFar or 25) - 8) or not (C.v.holdOutfit and C.v.hideStandIn)) then
+    -- near again: the game is back to its own way of showing them, so the stand-in goes back to how it was
+    local n = 0
+    for _, c in ipairs(f.standIns) do
+      if pcall(function() c:Toggle(true) end) then n = n + 1 end
+    end
+    U.trace('outfit %s: near again (%.0f m), %d stand-in parts switched back on', f.name, far, n)
+    f.standIns, f.standInFar = nil, nil
+  end
   local band = far < 0 and -1 or math.floor(far / 10)
   local key = on .. '/' .. off
   if f.watchKey ~= key or f.watchBand ~= band then
